@@ -1,0 +1,10 @@
+# Çekirdek (embedding + arama). Yerel, ücretsiz.
+sentence-transformers>=3.0
+numpy>=1.24
+rank-bm25>=0.2.2
+
+# Not: Cevap üretimi Claude CLI ile yapılır (pip paketi DEĞİL).
+#   Kurulum: https://docs.claude.com/claude-code  → sonra `claude` ile giriş yapın.
+#
+# Ayrıştırma/temizleme/bölme aşamaları SADECE standart kütüphane kullanır;
+# `--raw-only` ile bu paketler olmadan da çalışır (hızlı test için).

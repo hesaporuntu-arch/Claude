@@ -1,0 +1,12 @@
+# KVKK: gerçek sohbet verisi ve indeks ASLA repoya girmez
+index/
+data/*.txt
+!data/sample_chat.txt
+isim_haritasi.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
