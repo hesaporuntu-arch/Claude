@@ -1,0 +1,618 @@
+<title>Kurumsal RAG Platformu — Mimari Harita</title>
+<style>
+  :root{
+    --bg:#f5f7f9; --surface:#ffffff; --surface-2:#eef1f5; --surface-3:#e5eaf0;
+    --ink:#141a21; --ink-soft:#54606f; --ink-faint:#8a97a6;
+    --line:#dbe1ea; --line-soft:#e8edf3;
+    --accent:#0d8593; --accent-ink:#0a5b66; --accent-soft:#d7edf0;
+    --amber:#9c6212; --amber-soft:#f2e6d2;
+    --node:#ffffff; --node-line:#cfd8e2;
+    --shadow:0 1px 2px rgba(20,30,45,.06),0 8px 24px rgba(20,30,45,.06);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --r:14px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0c0f14; --surface:#131922; --surface-2:#1a212c; --surface-3:#212a37;
+      --ink:#e7ecf3; --ink-soft:#9aa7b7; --ink-faint:#66727f;
+      --line:#26303e; --line-soft:#1d2531;
+      --accent:#39cdda; --accent-ink:#7fe0e9; --accent-soft:#0f2e34;
+      --amber:#e0a458; --amber-soft:#2b2211;
+      --node:#161d27; --node-line:#2b3644;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0c0f14; --surface:#131922; --surface-2:#1a212c; --surface-3:#212a37;
+    --ink:#e7ecf3; --ink-soft:#9aa7b7; --ink-faint:#66727f;
+    --line:#26303e; --line-soft:#1d2531;
+    --accent:#39cdda; --accent-ink:#7fe0e9; --accent-soft:#0f2e34;
+    --amber:#e0a458; --amber-soft:#2b2211;
+    --node:#161d27; --node-line:#2b3644;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f7f9; --surface:#ffffff; --surface-2:#eef1f5; --surface-3:#e5eaf0;
+    --ink:#141a21; --ink-soft:#54606f; --ink-faint:#8a97a6;
+    --line:#dbe1ea; --line-soft:#e8edf3;
+    --accent:#0d8593; --accent-ink:#0a5b66; --accent-soft:#d7edf0;
+    --amber:#9c6212; --amber-soft:#f2e6d2;
+    --node:#ffffff; --node-line:#cfd8e2;
+    --shadow:0 1px 2px rgba(20,30,45,.06),0 8px 24px rgba(20,30,45,.06);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--sans);
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+    font-size:16px;
+  }
+  a{color:inherit}
+  ::selection{background:var(--accent-soft);color:var(--accent-ink)}
+
+  /* ---------- shell ---------- */
+  .app{display:grid;grid-template-columns:300px 1fr;min-height:100vh}
+  .sidebar{
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+    background:var(--surface);border-right:1px solid var(--line);
+    padding:22px 16px 40px;
+  }
+  .main{min-width:0;padding:0}
+  .main-inner{max-width:820px;margin:0 auto;padding:46px 40px 100px}
+
+  /* ---------- brand ---------- */
+  .brand{display:flex;align-items:center;gap:11px;margin-bottom:6px;cursor:pointer;
+    background:none;border:0;padding:6px;width:100%;text-align:left;border-radius:10px}
+  .brand:hover{background:var(--surface-2)}
+  .glyph{width:30px;height:30px;flex:none}
+  .brand-txt{display:flex;flex-direction:column;line-height:1.15}
+  .brand-txt b{font-size:14.5px;letter-spacing:-.01em}
+  .brand-txt span{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-faint)}
+
+  .side-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--ink-faint);margin:24px 8px 8px}
+
+  /* ---------- nav tree ---------- */
+  .tree{list-style:none;margin:0;padding:0}
+  .node{margin:1px 0}
+  .node-row{display:flex;align-items:center;gap:8px;width:100%;
+    background:none;border:0;cursor:pointer;color:var(--ink);
+    font-family:var(--sans);font-size:14px;text-align:left;
+    padding:8px 10px;border-radius:9px;line-height:1.35}
+  .node-row:hover{background:var(--surface-2)}
+  .node-row.active{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+  .node-row .idx{font-family:var(--mono);font-size:11px;color:var(--accent);
+    min-width:20px;font-weight:600}
+  .node-row.active .idx{color:var(--accent-ink)}
+  .node-row .caret{margin-left:auto;color:var(--ink-faint);font-size:11px;
+    transition:transform .18s ease}
+  .node.open>.node-row .caret{transform:rotate(90deg)}
+
+  .subtree{list-style:none;margin:2px 0 6px;padding:0 0 0 20px;
+    position:relative;display:none}
+  .node.open>.subtree{display:block}
+  .subtree::before{content:"";position:absolute;left:19px;top:2px;bottom:10px;
+    width:1.5px;background:var(--line)}
+  .sub-row{display:flex;align-items:center;gap:9px;width:100%;position:relative;
+    background:none;border:0;cursor:pointer;color:var(--ink-soft);
+    font-family:var(--sans);font-size:13px;text-align:left;
+    padding:6px 10px 6px 14px;border-radius:8px;line-height:1.3}
+  .sub-row::before{content:"";position:absolute;left:-1px;top:50%;width:11px;height:1.5px;
+    background:var(--line)}
+  .sub-row:hover{background:var(--surface-2);color:var(--ink)}
+  .sub-row.active{color:var(--accent);font-weight:600}
+
+  .theme-btn{position:fixed;top:16px;right:16px;z-index:20;
+    background:var(--surface);border:1px solid var(--line);color:var(--ink-soft);
+    width:38px;height:38px;border-radius:10px;cursor:pointer;font-size:15px;
+    display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+  .theme-btn:hover{color:var(--accent);border-color:var(--accent)}
+
+  /* ---------- content ---------- */
+  .kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--accent);margin:0 0 12px;font-weight:600}
+  h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin:0 0 14px;
+    text-wrap:balance;font-weight:700}
+  h2{font-size:21px;letter-spacing:-.01em;margin:42px 0 12px;text-wrap:balance;
+    scroll-margin-top:24px;font-weight:650}
+  h2 .h2idx{font-family:var(--mono);font-size:13px;color:var(--accent);
+    margin-right:9px;font-weight:600}
+  h3{font-size:16px;margin:26px 0 8px;font-weight:650;color:var(--ink)}
+  p{margin:0 0 15px;color:var(--ink-soft);max-width:66ch}
+  .lead{font-size:18.5px;line-height:1.55;color:var(--ink);max-width:64ch;margin-bottom:26px}
+  strong{color:var(--ink);font-weight:650}
+  ul,ol{margin:0 0 16px;padding-left:22px;color:var(--ink-soft);max-width:64ch}
+  li{margin:6px 0}
+  li::marker{color:var(--accent)}
+
+  .callout{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);
+    padding:18px 20px;margin:22px 0;box-shadow:var(--shadow)}
+  .callout.key{border-left:3px solid var(--accent);background:var(--accent-soft)}
+  .callout.warn{border-left:3px solid var(--amber);background:var(--amber-soft)}
+  .callout p{margin:0;color:var(--ink)}
+  .callout .c-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;
+    text-transform:uppercase;margin-bottom:7px;font-weight:600}
+  .callout.key .c-lab{color:var(--accent-ink)}
+  .callout.warn .c-lab{color:var(--amber)}
+
+  pre{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;overflow-x:auto;margin:20px 0;
+    font-family:var(--mono);font-size:12.5px;line-height:1.55;color:var(--ink)}
+  code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);
+    padding:.12em .38em;border-radius:5px;color:var(--accent-ink)}
+  pre code{background:none;padding:0;color:inherit}
+
+  table{width:100%;border-collapse:collapse;margin:20px 0;font-size:14px;display:block;overflow-x:auto}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-faint);font-weight:600;white-space:nowrap}
+  td{color:var(--ink-soft)}
+  td strong{color:var(--ink)}
+  tr:last-child td{border-bottom:0}
+
+  .pager{display:flex;gap:14px;margin-top:56px;padding-top:26px;border-top:1px solid var(--line)}
+  .pager a{flex:1;border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+    cursor:pointer;text-decoration:none;background:var(--surface);transition:border-color .15s}
+  .pager a:hover{border-color:var(--accent)}
+  .pager .dir{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink-faint)}
+  .pager .ttl{color:var(--ink);font-weight:600;font-size:14.5px;margin-top:3px}
+  .pager .next{text-align:right}
+
+  /* ---------- map / home ---------- */
+  .map-wrap{padding:8px 0 20px}
+  .map-hero{margin-bottom:14px}
+  .root-node{display:flex;flex-direction:column;align-items:center;text-align:center;margin:6px 0 4px}
+  .rn-card{background:var(--surface);border:1px solid var(--accent);border-radius:16px;
+    padding:16px 26px;box-shadow:var(--shadow);position:relative;max-width:440px}
+  .rn-card .kick{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--accent);font-weight:600}
+  .rn-card b{display:block;font-size:19px;letter-spacing:-.01em;margin-top:4px}
+  .rn-card small{color:var(--ink-soft);font-size:13px}
+
+  .spine{width:1.5px;height:26px;background:var(--node-line);margin:0 auto}
+  .branch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
+    gap:16px;position:relative;margin-top:2px}
+  .branch{position:relative;background:var(--node);border:1px solid var(--line);
+    border-radius:14px;padding:16px 16px 14px;cursor:pointer;text-align:left;
+    color:inherit;font-family:var(--sans);transition:border-color .16s,transform .16s,box-shadow .16s;
+    display:flex;flex-direction:column;gap:9px}
+  .branch:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:var(--shadow)}
+  .branch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .b-head{display:flex;align-items:center;gap:10px}
+  .b-idx{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent);
+    background:var(--accent-soft);border-radius:7px;padding:3px 8px}
+  .b-title{font-weight:650;font-size:15px;letter-spacing:-.01em}
+  .b-desc{color:var(--ink-soft);font-size:13px;line-height:1.45;margin:0}
+  .b-subs{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+  .chip{font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);
+    border:1px solid var(--line);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .branch:hover .chip{border-color:var(--node-line);color:var(--ink-soft)}
+
+  .principles{margin-top:38px}
+  .prin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
+  .prin{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:16px 17px}
+  .prin .pn{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:700}
+  .prin b{display:block;margin:6px 0 5px;font-size:14.5px}
+  .prin p{margin:0;font-size:13px;line-height:1.5}
+
+  .diagram{font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink-soft)}
+  .path-hint{color:var(--accent)}
+  .amber-ink{color:var(--amber)}
+
+  /* ---------- mobile ---------- */
+  .menu-btn{display:none}
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr}
+    .sidebar{position:fixed;z-index:30;width:290px;left:0;top:0;
+      transform:translateX(-100%);transition:transform .22s ease}
+    .sidebar.open{transform:translateX(0)}
+    .menu-btn{display:flex;position:fixed;top:16px;left:16px;z-index:20;
+      align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;
+      background:var(--surface);border:1px solid var(--line);color:var(--ink);cursor:pointer;
+      box-shadow:var(--shadow);font-size:16px}
+    .main-inner{padding:70px 22px 80px}
+    .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:25}
+    .scrim.on{display:block}
+    h1{font-size:27px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+  .fade{animation:fade .4s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+
+<button class="menu-btn" id="menuBtn" aria-label="Menü">☰</button>
+<button class="theme-btn" id="themeBtn" aria-label="Tema değiştir">◐</button>
+<div class="scrim" id="scrim"></div>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <button class="brand" id="homeBtn" aria-label="Haritaya dön">
+      <svg class="glyph" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="7" r="4" fill="var(--accent)"/>
+        <circle cx="7" cy="24" r="3.4" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+        <circle cx="16" cy="24" r="3.4" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+        <circle cx="25" cy="24" r="3.4" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+        <path d="M16 11v5M16 16 7 21M16 16l9 5M16 16v5" stroke="var(--accent)" stroke-width="1.6"/>
+      </svg>
+      <span class="brand-txt"><b>Kurumsal RAG</b><span>Mimari Harita</span></span>
+    </button>
+    <div class="side-label">Düğümler</div>
+    <ul class="tree" id="tree"></ul>
+  </aside>
+
+  <main class="main">
+    <div class="main-inner" id="content"></div>
+  </main>
+</div>
+
+<script>
+/* ============ İÇERİK MODELİ (dallanan düğümler) ============ */
+const NODES = [
+  {
+    id:"00", idx:"◆", label:"Başlangıç", map:false,
+    render:()=>homeView()
+  },
+  {
+    id:"01", idx:"01", label:"Genel Bakış", title:"Genel Bakış ve Metafor",
+    kicker:"Düğüm 01 · Temel",
+    desc:"RAG nedir, kütüphane metaforu ve en çok karıştırılan soru: bu işi LLM mi yapar, embedding mi?",
+    subs:[["01-rag","RAG nedir"],["01-metafor","Kütüphane metaforu"],["01-llm","Embedding vs LLM"]],
+    html:`
+      <p class="lead">RAG = <strong>Getirmeyle Güçlendirilmiş Üretim.</strong> Yapay zekâ cevabı kafasından uydurmaz; önce senin belgelerinden ilgili kısımları bulur, sonra onlara <em>dayanarak</em> yazar.</p>
+      <h2 id="01-rag"><span class="h2idx">§</span>RAG nedir?</h2>
+      <p>Üç şeyi kazandırır: cevaplar <strong>senin verine</strong> dayanır, sistem <strong>kaynak gösterebilir</strong> ("bu bilgi İş Kanunu md.120'den"), ve bilmediğinde <strong>"bilmiyorum" diyebilir</strong> — uydurmaz.</p>
+      <h2 id="01-metafor"><span class="h2idx">§</span>Metafor: Kütüphane + Kütüphaneci</h2>
+      <p>Tüm karmaşık terimler bu tek metafora oturur. Aklında bunu tut:</p>
+      <table><thead><tr><th>RAG terimi</th><th>Kütüphane karşılığı</th></tr></thead><tbody>
+        <tr><td><strong>Chunking</strong></td><td>Kitabı okunabilir kartlara bölmek</td></tr>
+        <tr><td><strong>Metadata</strong></td><td>Her kartın künyesi (yazar, konu, raf, tarih)</td></tr>
+        <tr><td><strong>Embedding</strong></td><td>Kartları anlamına göre sihirli rafta dizmek</td></tr>
+        <tr><td><strong>Retrieval</strong></td><td>Kütüphanecinin ilgili kartları getirmesi</td></tr>
+        <tr><td><strong>Reranker</strong></td><td>Kıdemli kütüphaneci: "gerçekten alakalı mı?" diye eler</td></tr>
+        <tr><td><strong>LLM</strong></td><td>Kartları okuyup kaynak göstererek cevap yazan uzman</td></tr>
+      </tbody></table>
+      <h2 id="01-llm"><span class="h2idx">§</span>Bu işi LLM mi yapar, embedding mi?</h2>
+      <p><strong>İkisi de — ama farklı işler.</strong> RAG'ın kalbi budur:</p>
+      <h3>① Embedding = "BULAN" kısım (LLM değil!)</h3>
+      <p>Metni sayı dizisine (vektör) çevirir, en yakın parçaları matematiksel benzerlikle bulur. Cevap <em>yazmaz</em>. Kendi makinende bedava çalışır.</p>
+      <h3>② LLM = "YAZAN" kısım</h3>
+      <p>Bulunan parçaları + soruyu alır, insan gibi cevap yazar. Maliyet genelde burada çıkar.</p>
+      <pre>Soru → [Embedding] bulur → ilgili parçalar → [LLM] okur & yazar → Cevap
+        <span class="path-hint">(bedava, yerel)</span>                        <span class="amber-ink">(maliyet burada)</span></pre>
+      <div class="callout key"><div class="c-lab">Özet</div><p>Embedding <strong>aramayı</strong> yapar, LLM <strong>cevabı</strong> yazar. İkisi bir takım.</p></div>
+    `
+  },
+  {
+    id:"02", idx:"02", label:"Mimari Katmanlar", title:"Mimari Katmanlar",
+    kicker:"Düğüm 02 · Omurga",
+    desc:"Ciddi bir RAG'ın 9 katmanı ve senin Q&A fikrinin doğru yeri: çok-temsilli indeksleme.",
+    subs:[["02-akis","Uçtan uca akış"],["02-katman","9 katman"],["02-multi","Çok-temsilli indeksleme"]],
+    html:`
+      <p class="lead">Ciddi bir RAG platformu 9 katmandan oluşur. Her katman bir iş yapar; dünyanın en iyileri bunları eksiksiz kurar.</p>
+      <h2 id="02-akis"><span class="h2idx">§</span>Uçtan uca akış</h2>
+      <pre>KAYNAKLAR ──1.Connector──► [2.Ayrıştır → 3.Parçala → 4.Zenginleştir → 5.İndeksle]
+                                              │
+                                    ┌─────────▼─────────┐
+                                    │  KALICI DEPO      │
+                                    │  ham metin+meta   │ ◄─ gerçeğin kaynağı
+                                    │  + vektör indeks  │ ◄─ yeniden üretilebilir
+                                    └─────────┬─────────┘
+SORGU ─7.dönüşüm+routing─► 6.getir+rerank ────┘
+                                    │
+                          8.Üretim (LLM) + kaynak → Cevap
+                          9.Değerlendirme (her adımı ölçer)</pre>
+      <h2 id="02-katman"><span class="h2idx">§</span>9 Katman</h2>
+      <table><thead><tr><th>#</th><th>Katman</th><th>İş</th></tr></thead><tbody>
+        <tr><td>1</td><td><strong>Connector</strong></td><td>Her kaynak ortak <code>{metin, metadata}</code> formatına çevrilir</td></tr>
+        <tr><td>2</td><td><strong>Ayrıştırma</strong></td><td>PDF/Word/tarama → temiz metin (OCR, layout)</td></tr>
+        <tr><td>3</td><td><strong>Parçalama</strong></td><td>Yapıya göre böl (başlık/madde), hafif örtüşme</td></tr>
+        <tr><td>4</td><td><strong>Zenginleştirme</strong></td><td>Metadata çıkar + çok-temsilli + bağlam ekle</td></tr>
+        <tr><td>5</td><td><strong>İndeksleme</strong></td><td>Dense (anlam) + Sparse (kelime) = hybrid</td></tr>
+        <tr><td>6</td><td><strong>Getir + Rerank</strong></td><td>Geniş çek, sonra en iyi 5-8'e in ⭐</td></tr>
+        <tr><td>7</td><td><strong>Sorgu dönüşümü</strong></td><td>Netleştir, alt-sorulara böl, doğru kaynağa yönlendir</td></tr>
+        <tr><td>8</td><td><strong>Üretim</strong></td><td>Kaynağa dayalı cevap + atıf + "bilmiyorum"</td></tr>
+        <tr><td>9</td><td><strong>Değerlendirme</strong></td><td>Kaynağa sadakat ölçümü (RAGAS)</td></tr>
+      </tbody></table>
+      <div class="callout warn"><div class="c-lab">En büyük sıçrama</div><p>Katman 6'daki <strong>reranking</strong> tek başına en büyük kalite artışını verir. Çoğu kişi atlar; sen atlama.</p></div>
+      <h2 id="02-multi"><span class="h2idx">§</span>Çok-temsilli indeksleme</h2>
+      <p>Aynı kaynak parçayı birkaç şekilde indeksle — kullanıcı nasıl sorarsa sorsun bir yerden yakalansın:</p>
+      <pre>Kaynak parça (md.120, s.340, metadata dolu)  <span class="path-hint">← BUNU asla atma</span>
+   ├─► temsil 1: bağlamlı ham metin   (embed)
+   ├─► temsil 2: üretilmiş 5-10 soru  (embed)  <span class="amber-ink">← Q&A fikri</span>
+   └─► temsil 3: kısa özet            (embed)
+   Hepsi aynı kaynağa + metadataya işaret eder.</pre>
+      <p>Q&A tek başına yetmez: yanlış üretilirse indekse kalıcı gömülür, esnek olmaz ve metadatasız filtreleme yapamazsın. Q&A bir <strong>zenginleştirme katmanı</strong>, tek başına sistem değil.</p>
+    `
+  },
+  {
+    id:"03", idx:"03", label:"Veri Kaynakları", title:"Veri Kaynakları ve Akışlar",
+    kicker:"Düğüm 03 · Besleme",
+    desc:"Connector'lar, sürekli akışlar (WhatsApp, n8n), hukuk ajanı ve 'konuşma tarzı' tuzağı.",
+    subs:[["03-turler","İki tür besleme"],["03-connector","Connector arayüzü"],["03-hukuk","Hukuk ajanı"],["03-tarz","Konuşma tarzı tuzağı"]],
+    html:`
+      <p class="lead">Bu platformun ayırt edici yanı: tek seferlik değil, <strong>sürekli beslenen</strong> çok sayıda kaynak.</p>
+      <h2 id="03-turler"><span class="h2idx">§</span>İki tür besleme</h2>
+      <table><thead><tr><th>Tür</th><th>Örnek</th><th>Nasıl</th></tr></thead><tbody>
+        <tr><td><strong>Batch</strong></td><td>Drive, mevzuat, web scraping</td><td>Elle/zamanlanmış toplu çekim</td></tr>
+        <tr><td><strong>Stream</strong></td><td>WhatsApp, n8n olayları</td><td>Olay-tetiklemeli, artımlı ekleme</td></tr>
+      </tbody></table>
+      <h2 id="03-connector"><span class="h2idx">§</span>Connector arayüzü (kalbi bu)</h2>
+      <pre>Connector:
+  fetch()   → [ Document{ metin, metadata } ]
+  watermark → "en son nereye kadar işledim?"  (artımlı için)</pre>
+      <p>Her kaynak bağımsız bir modül. <strong>Yeni kaynak = yeni fiş takmak;</strong> çekirdek boru hattı hiç değişmez. Batch ve stream aynı boru hattını kullanır — fark sadece connector'da.</p>
+      <h2 id="03-hukuk"><span class="h2idx">§</span>Hukuk müşaviri ajanı (yüksek risk)</h2>
+      <p>Tüm katmanları zorlayan senaryo. Metadata örneği bir hukuk parçası için:</p>
+      <pre>{ kaynak:"İş Kanunu", madde:120, yürürlük:"2024-01",
+  yargı_alanı:"TR", güncel_mi:true, erişim:"genel", versiyon:3 }</pre>
+      <p>Şunlar <strong>şart</strong>: reranking (yanlış madde felaket), metadata filtresi (güncellik + yargı alanı), kaynak gösterme, ve "bilmiyorum diyebilme" (uydurma = hukuki risk).</p>
+      <h2 id="03-tarz"><span class="h2idx">§</span>"Konuşma tarzları" — ayrı bir yol!</h2>
+      <div class="callout warn"><div class="c-lab">Dikkat</div><p>Bu <strong>factual RAG değildir.</strong> İki işi karıştırma.</p></div>
+      <table><thead><tr><th>İş</th><th>Yöntem</th></tr></thead><tbody>
+        <tr><td><strong>Bilgi</strong> ("ne biliyorum?")</td><td>RAG — belgelerden getir</td></tr>
+        <tr><td><strong>Tarz</strong> ("nasıl konuşuyorum?")</td><td>Few-shot örnek veya finetune</td></tr>
+      </tbody></table>
+      <p>İkisini ayrı hatlar olarak tasarla — yoksa gerçek bilgi ile konuşma tarzı birbirine bulaşır.</p>
+    `
+  },
+  {
+    id:"04", idx:"04", label:"En İyi Teknikler", title:"En İyi Teknikler (SOTA)",
+    kicker:"Düğüm 04 · Ustalık",
+    desc:"Dünyanın en iyi RAG'larının kullandığı gerçek teknikler — 3 seviyede.",
+    subs:[["04-s1","Seviye 1 · Temel"],["04-s2","Seviye 2 · İleri"],["04-s3","Seviye 3 · Uzman"]],
+    html:`
+      <p class="lead">"Bugüne kadar çalışan en iyi RAG'lar" hangi teknikleri kullanır? İşte gerçek isimler — araştırırken bunları aratabilirsin.</p>
+      <h2 id="04-s1"><span class="h2idx">§</span>Seviye 1 — Temel</h2>
+      <ul>
+        <li><strong>Hybrid Search</strong> — dense (anlam) + sparse/BM25 (tam kelime) birlikte.</li>
+        <li><strong>Reranking</strong> — cross-encoder ile eleme (bge-reranker, Cohere). En büyük kalite artışı.</li>
+        <li><strong>Zengin metadata + filtreleme</strong> — tarih/tür/güncellik/yetki.</li>
+        <li><strong>Contextual Retrieval</strong> (Anthropic) — her parçaya belge bağlamı ekle.</li>
+      </ul>
+      <h2 id="04-s2"><span class="h2idx">§</span>Seviye 2 — İleri</h2>
+      <ul>
+        <li><strong>Multi-Representation Indexing</strong> — metin + sorular + özet birlikte.</li>
+        <li><strong>Query Transformation</strong> — rewriting, HyDE, multi-query.</li>
+        <li><strong>Semantic/Structural Chunking</strong> — anlam/yapı sınırlarında böl.</li>
+      </ul>
+      <h2 id="04-s3"><span class="h2idx">§</span>Seviye 3 — Uzman (senin vizyonun)</h2>
+      <ul>
+        <li><strong>GraphRAG</strong> (Microsoft) — bilgi grafiği kurar; "noktaları birleştiren" ilişkisel sorularda parlar. Hukuk + çok kaynak senaryona çok uygun.</li>
+        <li><strong>Agentic RAG</strong> — ajan hangi kaynağa bakacağına kendi karar verir, çok adımda araştırır.</li>
+        <li><strong>ColBERT / ColPali</strong> — hassas eşleşme; taranmış PDF layout'unda güçlü.</li>
+        <li><strong>Evaluation (RAGAS)</strong> — kaynağa sadakat + isabet ölçümü.</li>
+      </ul>
+      <div class="callout key"><div class="c-lab">Öneri</div><p>Hepsini birden kurma. <strong>Seviye 1 ile başla</strong>, ölç, ihtiyaç gördükçe 2-3 ekle. Mimari doğruysa hepsi sonradan takılır.</p></div>
+    `
+  },
+  {
+    id:"05", idx:"05", label:"Teknoloji Seçimi", title:"Teknoloji Seçimleri",
+    kicker:"Düğüm 05 · Araçlar",
+    desc:"Somut araçlar: vektör DB, embedding modeli, reranker, LLM, framework — ücretsiz/yerel öncelikli.",
+    subs:[["05-embed","Embedding & DB"],["05-llm","LLM & Reranker"],["05-fw","Framework"],["05-stack","Önerilen yığın"]],
+    html:`
+      <div class="callout warn"><div class="c-lab">Kritik kısıt</div><p><strong>Ekstra ücret istemiyoruz.</strong> Aşağıdaki her öneri buna göre seçildi — yerel/ücretsiz öncelikli.</p></div>
+      <h2 id="05-embed"><span class="h2idx">§</span>Embedding modeli & Vektör DB</h2>
+      <p><strong>Embedding:</strong> BGE-m3 veya multilingual-e5-large. İçerik <strong>Türkçe</strong> → çok dilli model şart. En sık hata: İngilizce model seçip Türkçe'de düşük isabet almak.</p>
+      <table><thead><tr><th>Aşama</th><th>Vektör DB</th><th>Neden</th></tr></thead><tbody>
+        <tr><td>Başlangıç</td><td><strong>Chroma / FAISS</strong></td><td>Yerel, bedava, sunucusuz</td></tr>
+        <tr><td>Büyüme</td><td><strong>Qdrant</strong> (self-host)</td><td>Metadata filtre + hybrid, ücretsiz</td></tr>
+      </tbody></table>
+      <h2 id="05-llm"><span class="h2idx">§</span>LLM & Reranker</h2>
+      <table><thead><tr><th>Parça</th><th>Seçim</th></tr></thead><tbody>
+        <tr><td><strong>LLM ⭐</strong></td><td>Claude CLI (headless) — mevcut üyelikle, yerel/kişisel kullanımda ekstra ücretsiz</td></tr>
+        <tr><td>Reranker</td><td>bge-reranker-v2-m3 — çok dilli, yerel, ücretsiz</td></tr>
+      </tbody></table>
+      <h2 id="05-fw"><span class="h2idx">§</span>Framework</h2>
+      <table><thead><tr><th>Seçenek</th><th>Artı</th><th>Eksi</th></tr></thead><tbody>
+        <tr><td><strong>İnce özel katman ⭐</strong></td><td>Tam kontrol, öğrenirsin, az bağımlılık</td><td>Biraz daha kod</td></tr>
+        <tr><td>LlamaIndex</td><td>Hızlı başlangıç</td><td>Sihri gizler</td></tr>
+        <tr><td>LangChain</td><td>Geniş ekosistem</td><td>Ağır, sık değişen API</td></tr>
+      </tbody></table>
+      <h2 id="05-stack"><span class="h2idx">§</span>Önerilen başlangıç yığını</h2>
+      <pre>Embedding: BGE-m3 (sentence-transformers)
+Vektör DB: Chroma → Qdrant (büyüyünce)
+Reranker:  bge-reranker-v2-m3
+LLM:       Claude CLI (headless, üyelikle)
+Framework: ince özel Python katmanı
+Akış:      n8n webhook → ingestion</pre>
+      <p>Sıfır ekstra ücret, Türkçe uyumlu, tamamen fişli, kurumsala büyümeye açık.</p>
+    `
+  },
+  {
+    id:"06", idx:"06", label:"Model Bağımsızlığı", title:"Model Bağımsızlığı ve Finetune",
+    kicker:"Düğüm 06 · Dayanıklılık",
+    desc:"Yarın tüm modeli değiştirsen bile sistemin ayakta kalsın — ve ileride yerel model eğit.",
+    subs:[["06-kural","Altın kural"],["06-sonuc","Sonuçları"],["06-finetune","Finetune"],["06-check","Kontrol listesi"]],
+    html:`
+      <blockquote style="border-left:3px solid var(--accent);margin:0 0 22px;padding:4px 0 4px 18px;color:var(--ink-soft);font-style:italic">"Yarın full model bile değiştirsem sorun yaşamadan hallederim, belki ileride bu verilerle yerel bir model eğitirim."</blockquote>
+      <h2 id="06-kural"><span class="h2idx">§</span>Altın Kural</h2>
+      <div class="callout key"><div class="c-lab">İlke</div><p><strong>Gerçeğin kaynağı = ham metin + zengin metadata (kalıcı depoda).</strong> Vektör indeksi, tek tuşla yeniden üretilebilen "atılabilir" bir yansımadır.</p></div>
+      <h2 id="06-sonuc"><span class="h2idx">§</span>Bunun sonuçları</h2>
+      <table><thead><tr><th>Değiştirmek istediğin</th><th>Ne yaparsın</th></tr></thead><tbody>
+        <tr><td>Embedding modeli</td><td>Ham metinden yeniden embedle — veri kaybı yok</td></tr>
+        <tr><td>LLM (Claude → yerel)</td><td>Sadece "üretici fişini" değiştir</td></tr>
+        <tr><td>Vektör DB</td><td>Kaynaktan yeni DB'ye yeniden yükle</td></tr>
+      </tbody></table>
+      <h2 id="06-finetune"><span class="h2idx">§</span>İleride finetune</h2>
+      <p>Doğru mimariyle topladığın her şey zaten eğitim verisi:</p>
+      <table><thead><tr><th>Veri</th><th>Finetune'da işe yarar</th></tr></thead><tbody>
+        <tr><td>Ham parçalar + metadata</td><td>Alan bilgisi</td></tr>
+        <tr><td>Üretilmiş Q&A çiftleri</td><td>Talimat eğitimi</td></tr>
+        <tr><td>Gerçek soru-cevap kayıtları</td><td>Kullanıcıya uyum</td></tr>
+      </tbody></table>
+      <p>Tek şart: depoyu <strong>dışa aktarılabilir</strong> tasarla (JSON/parquet, her kayıt etiketli, kaynağı belli).</p>
+      <h2 id="06-check"><span class="h2idx">§</span>Kontrol listesi</h2>
+      <ul>
+        <li>Ham metin her zaman saklanıyor (sadece vektör değil)</li>
+        <li>Her parçanın zengin, tutarlı metadatası var</li>
+        <li>Embedding / LLM / DB / connector hepsi arayüz arkasında</li>
+        <li>Veri dışa aktarılabilir formatta</li>
+        <li>Her kaydın kaynağı izlenebilir</li>
+        <li>Yeniden indeksleme tek komutla yapılabiliyor</li>
+      </ul>
+    `
+  },
+  {
+    id:"07", idx:"07", label:"Yol Haritası", title:"Yol Haritası",
+    kicker:"Düğüm 07 · Plan",
+    desc:"Küçük başla, katman katman büyüt. Aşama 0'dan 6'ya kadar somut adımlar.",
+    subs:[["07-cekirdek","Aşama 1: Çekirdek"],["07-kalite","Aşama 2-3"],["07-akilli","Aşama 4-6"]],
+    html:`
+      <p class="lead">Baştan her şeyi kurmaya çalışmak = tökezlemek. Doğru prensiplerle <strong>küçük başla, katman katman büyüt.</strong></p>
+      <p><strong>Aşama 0 — Mimari (ŞU AN buradayız):</strong> referans dokümanları ✓ · teknoloji yığını kararı (sırada).</p>
+      <h2 id="07-cekirdek"><span class="h2idx">§</span>Aşama 1 — Çekirdek (minik ama gerçek)</h2>
+      <p>~20-30 sayfa örnek metinle uçtan uca çalışan en küçük RAG:</p>
+      <ul>
+        <li><code>Document{metin, metadata}</code> veri modeli + connector arayüzü</li>
+        <li>Parçalama + embedding + Chroma'ya kaydetme</li>
+        <li>Basit retrieval + Claude CLI ile kaynaklı cevap</li>
+        <li><strong>Ham metin + metadata kalıcı saklama</strong> (altın kural)</li>
+      </ul>
+      <p><em>Çıktı: "Belgeye soru sor, kaynaklı cevap al" — yerelde, bedava.</em></p>
+      <h2 id="07-kalite"><span class="h2idx">§</span>Aşama 2-3 — Kalite + Kaynaklar</h2>
+      <ul>
+        <li><strong>2:</strong> hybrid search, reranking, metadata filtre, contextual retrieval, çok-temsilli indeks</li>
+        <li><strong>3:</strong> Drive/web/mevzuat connector'ları, WhatsApp (stream), n8n webhook, erişim kontrolü</li>
+      </ul>
+      <h2 id="07-akilli"><span class="h2idx">§</span>Aşama 4-6 — Akıllı + Olgunluk</h2>
+      <ul>
+        <li><strong>4:</strong> query routing, agentic RAG, GraphRAG, hukuk müşaviri ajanı</li>
+        <li><strong>5:</strong> değerlendirme (RAGAS), izleme, maliyet optimizasyonu</li>
+        <li><strong>6:</strong> konuşma tarzı hattı, yerel model finetune</li>
+      </ul>
+      <div class="callout key"><div class="c-lab">Her aşamada</div><p>Altın kural geçerli: ham metin + metadata kalıcı, her parça fişli. Böylece hiçbir aşamada geri dönüp baştan yazmazsın.</p></div>
+    `
+  }
+];
+
+/* ============ RENDER ============ */
+const contentEl = document.getElementById("content");
+const treeEl = document.getElementById("tree");
+const docNodes = NODES.filter(n=>n.id!=="00");
+
+function homeView(){
+  const branches = docNodes.map(n=>`
+    <button class="branch" data-goto="${n.id}">
+      <span class="b-head"><span class="b-idx">${n.idx}</span><span class="b-title">${n.label}</span></span>
+      <p class="b-desc">${n.desc}</p>
+      <span class="b-subs">${n.subs.map(s=>`<span class="chip">${s[1]}</span>`).join("")}</span>
+    </button>`).join("");
+  return `
+    <div class="map-wrap fade">
+      <div class="map-hero">
+        <p class="kicker">Referans Mimari · Canlı Harita</p>
+        <h1>Kurumsal RAG Platformu</h1>
+        <p class="lead">Çok kaynaklı, sürekli beslenen, modelden bağımsız bir kurumsal beyin. Aşağıdaki kök düğümden başla; her düğüm alt düğümlere dallanır.</p>
+      </div>
+      <div class="root-node">
+        <div class="rn-card">
+          <span class="kick">Kök Düğüm</span>
+          <b>Kurumsal Bilgi & Ajan Platformu</b>
+          <small>Drive · Mevzuat · WhatsApp · n8n · Web → tek beyin</small>
+        </div>
+      </div>
+      <div class="spine"></div>
+      <div class="branch-grid">${branches}</div>
+
+      <div class="principles">
+        <p class="kicker">Taşıyıcı İlkeler</p>
+        <div class="prin-grid">
+          <div class="prin"><span class="pn">01</span><b>Kaynak = ham metin + metadata</b><p>Vektör indeksi atılabilir bir yansımadır; kalıcı olan ham veridir.</p></div>
+          <div class="prin"><span class="pn">02</span><b>Her şey fişli</b><p>Kaynak, embedding, LLM, DB — hepsi değiştirilebilir arayüzler.</p></div>
+          <div class="prin"><span class="pn">03</span><b>Metadata omurgadır</b><p>Filtreleme, güncellik, yetki ve kaynak gösterme buna bağlı.</p></div>
+          <div class="prin"><span class="pn">04</span><b>Çok-temsilli indeks</b><p>Aynı parça metin + soru + özet olarak; hepsi tek kaynağa işaret eder.</p></div>
+          <div class="prin"><span class="pn">05</span><b>Küçük başla, büyüt</b><p>Doğru prensiplerle minik çekirdek, sonra katman katman.</p></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function docView(n){
+  const i = docNodes.findIndex(d=>d.id===n.id);
+  const prev = i>0?docNodes[i-1]:null;
+  const next = i<docNodes.length-1?docNodes[i+1]:null;
+  const pager = `<div class="pager">
+     ${prev?`<a data-goto="${prev.id}"><div class="dir">‹ Önceki düğüm</div><div class="ttl">${prev.label}</div></a>`:`<a data-goto="00"><div class="dir">‹ Harita</div><div class="ttl">Başlangıç</div></a>`}
+     ${next?`<a class="next" data-goto="${next.id}"><div class="dir">Sonraki düğüm ›</div><div class="ttl">${next.label}</div></a>`:`<a class="next" data-goto="00"><div class="dir">Haritaya dön ›</div><div class="ttl">Tüm düğümler</div></a>`}
+   </div>`;
+  return `<article class="fade"><p class="kicker">${n.kicker}</p><h1>${n.title}</h1>${n.html}${pager}</article>`;
+}
+
+function buildTree(){
+  treeEl.innerHTML = docNodes.map(n=>`
+    <li class="node" data-node="${n.id}">
+      <button class="node-row" data-goto="${n.id}">
+        <span class="idx">${n.idx}</span><span>${n.label}</span>
+        <span class="caret">▸</span>
+      </button>
+      <ul class="subtree">
+        ${n.subs.map(s=>`<li><button class="sub-row" data-anchor="${s[0]}" data-parent="${n.id}">${s[1]}</button></li>`).join("")}
+      </ul>
+    </li>`).join("");
+}
+
+let current = "00";
+function go(id, anchor){
+  const n = NODES.find(x=>x.id===id) || NODES[0];
+  contentEl.innerHTML = (id==="00") ? homeView() : docView(n);
+  current = id;
+  // sidebar state
+  document.querySelectorAll(".node").forEach(el=>{
+    const on = el.dataset.node===id;
+    el.classList.toggle("open", on);
+    el.querySelector(".node-row").classList.toggle("active", on);
+  });
+  document.querySelectorAll(".sub-row").forEach(el=>el.classList.remove("active"));
+  wireGoto();
+  if(anchor){
+    const t = document.getElementById(anchor);
+    if(t){ t.scrollIntoView({behavior:"smooth",block:"start"});
+      const btn=document.querySelector(`.sub-row[data-anchor="${anchor}"]`);
+      if(btn) btn.classList.add("active"); }
+  } else {
+    window.scrollTo({top:0,behavior:"auto"});
+    document.querySelector(".main").scrollTop=0;
+  }
+  history.replaceState(null,"", "#"+id+(anchor?"/"+anchor:""));
+  closeMenu();
+}
+
+function wireGoto(){
+  document.querySelectorAll("[data-goto]").forEach(el=>{
+    el.onclick=(e)=>{e.preventDefault();go(el.dataset.goto);};
+  });
+}
+
+document.querySelectorAll(".sub-row").forEach(el=>{});
+treeEl.addEventListener("click",(e)=>{
+  const sub = e.target.closest(".sub-row");
+  if(sub){ go(sub.dataset.parent, sub.dataset.anchor); return; }
+});
+
+/* ---- boot ---- */
+buildTree();
+const hash=(location.hash||"#00").slice(1).split("/");
+go(NODES.find(n=>n.id===hash[0])?hash[0]:"00", hash[1]);
+document.getElementById("homeBtn").onclick=()=>go("00");
+
+/* ---- theme ---- */
+const themeBtn=document.getElementById("themeBtn");
+themeBtn.onclick=()=>{
+  const cur=document.documentElement.getAttribute("data-theme");
+  const isDark = cur ? cur==="dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+  document.documentElement.setAttribute("data-theme", isDark?"light":"dark");
+};
+
+/* ---- mobile menu ---- */
+const sb=document.getElementById("sidebar"), scrim=document.getElementById("scrim");
+function closeMenu(){sb.classList.remove("open");scrim.classList.remove("on");}
+document.getElementById("menuBtn").onclick=()=>{sb.classList.toggle("open");scrim.classList.toggle("on");};
+scrim.onclick=closeMenu;
+</script>
